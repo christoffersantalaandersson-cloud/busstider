@@ -1,0 +1,64 @@
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: sans-serif; background: #1a1a1a; color: white; padding: 10px; }
+        .clock { font-size: 2rem; font-weight: bold; color: #ffcc00; text-align: right; font-family: monospace; margin-bottom: 10px; }
+        .board { background: #222; border-left: 5px solid #005cff; padding: 10px; margin-bottom: 15px; border-radius: 4px; }
+        h1 { font-size: 1rem; color: #005cff; margin: 0 0 10px 0; text-transform: uppercase; }
+        .dep { display: flex; justify-content: space-between; border-bottom: 1px solid #333; padding: 8px 0; }
+        .line { background: #005cff; padding: 2px 5px; border-radius: 3px; font-weight: bold; margin-right: 8px; }
+        .t-box { text-align: right; }
+        .time { color: #ffcc00; font-weight: bold; font-size: 1.1rem; }
+        .at { color: #888; font-size: 0.8rem; display: block; }
+        .status { font-size: 0.7rem; color: #444; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div id="c" class="clock">00:00:00</div>
+    <div class="board"><h1>Alfred Nobels Allé</h1><div id="s7200">Laddar...</div></div>
+    <div class="board"><h1>Tullinge Gym</h1><div id="s7209">Laddar...</div></div>
+    <div class="board"><h1>Norrskensbacken</h1><div id="s7201">Laddar...</div></div>
+
+<script>
+    function clock() { document.getElementById('c').innerText = new Date().toLocaleTimeString('sv-SE'); }
+    setInterval(clock, 1000); clock();
+
+    async function get(id) {
+        const el = document.getElementById('s'+id);
+        // Vi testar en proxy som ofta smyger under radarn för AdBlockers
+        const url = `https://transport.integration.sl.se/v1/sites/${id}/departures`;
+        const proxy = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`;
+
+        try {
+            const r = await fetch(proxy);
+            const d = await r.json();
+            const list = d.departures || [];
+            
+            if(list.length === 0) { el.innerHTML = "Inga avgångar"; return; }
+
+            let h = "";
+            list.slice(0, 3).forEach(b => {
+                const target = new Date((b.expected_time || b.scheduled_time).replace(' ', 'T'));
+                const diff = Math.round((target - new Date()) / 60000);
+                const clockT = target.toLocaleTimeString('sv-SE', {hour:'2-digit', minute:'2-digit'});
+                
+                h += `<div class="dep">
+                    <span><span class="line">${b.line.designation}</span>${b.destination}</span>
+                    <div class="t-box">
+                        <span class="at">${clockT}</span>
+                        <span class="time">${diff <= 0 ? "Nu" : diff + " min"}</span>
+                    </div>
+                </div>`;
+            });
+            el.innerHTML = h + `<div class="status">OK: ${new Date().toLocaleTimeString()}</div>`;
+        } catch (e) {
+            el.innerHTML = `<span style="color:#555">Ansluter...</span>`;
+        }
+    }
+
+    function up() { get('7200'); get('7209'); get('7201'); }
+    up(); setInterval(up, 40000);
+</script>
+</body>
+</html>
